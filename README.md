@@ -1,5 +1,7 @@
 # tpw-port
 
+Local mod source handoff: [all included mods](mod-handoff/README.md), including [four themed teleport pads and photo mode](mod-handoff/mods-overlay/teleport-pads/README.md). The teleporters were manually tested in all four parks. This branch is a maintainer review package; retail assets and saves are not included.
+
 [![Join the Discord](https://img.shields.io/badge/Discord-Join_the_server-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/QSvugmgCwW)
 
 **Join the Discord: [discord.gg/QSvugmgCwW](https://discord.gg/QSvugmgCwW)**

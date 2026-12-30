@@ -20,6 +20,7 @@
 #include "platform/macdoze.h"
 #include "ppc_math.h"
 #include "RideDB.h"
+#include "TeleportPads.h"
 #include "SpaServices.h"
 #include "rsse.h"
 #include "Serialise.h"
@@ -641,6 +642,8 @@ inline uint32_t TenthByte(uint32_t x) { return static_cast<uint32_t>((static_cas
 
 // 0x101185f8
 uint32_t CPerson::CalculateOptionScore(CObject* object) {
+    // TPW_MOD_HOOK teleport_pads: only guests in the selected preference band choose transport.
+    if (teleport_pad::IsPad(object->mObjectType) && !teleport_pad::Accepts(this,object)) return 0;
     uint8_t* self = Bytes(this);
     uint8_t* obj = Bytes(object);
 

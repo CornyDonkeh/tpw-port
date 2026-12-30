@@ -496,3 +496,5 @@ Most of this release was made by @samueleagle91. Thank you!
 - Local gameplay update: shops and toilets serve multiple guests at once, sideshows can overlap players, and sideshow excitement appeals to every visitor.
 
 - Local gameplay update: shops and toilets serve multiple guests at once, sideshows can overlap players, and sideshow excitement appeals to every visitor.
+
+- TPW_MOD_HOOK teleport_pads: optional themed transport pads, native status controls and destination picker, saved routes/excitement, natural ground, and single-cell footprints. Manual four-park testing reported successful; no fresh all-edition playtest sweep.

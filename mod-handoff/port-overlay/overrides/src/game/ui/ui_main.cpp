@@ -48,6 +48,7 @@
 #include "port_wasd.h"
 #include "Quickload.h"
 #include "RideDB.h"
+#include "TeleportPads.h"
 #include "rsse.h"
 #include "SamsUtilities_UVersion_Dtor_UVersion_2.h"
 #include "Serialise.h"
@@ -1214,6 +1215,7 @@ int32_t ContextMouseClick() {
                 }
                 return 0;
             }
+            if (teleport_pad::Open(UI_GetSelectedObject())) return 1;
             UIMain_GotoStatusPanelForThing(UI_GetSelectedObject());
             return 1;
         }
@@ -1368,6 +1370,8 @@ void LeaveFirstPerson(InterfaceWindow* window) {
 
 // 0x10183c84, 2408 bytes.
 int32_t Engine_GameWinMsg(InterfaceWindow* window, int32_t message, int32_t a, int32_t b) {
+    // TPW_MOD_HOOK teleport_pads: per-pad controls and a manually picked destination.
+    if (teleport_pad::Input(message,a,b,gIntrface.mF24)) return 0;
     if (message == 0x14) cheat_menu::Reset();
     if (cheat_menu::ParkInput(window, message, a, b)) return 0;
     if (gGameWinRightDownGuard == 0) {

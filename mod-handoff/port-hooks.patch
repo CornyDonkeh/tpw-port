@@ -3,16 +3,16 @@ diff --git a/CHANGELOG.md b/CHANGELOG.md
 +++ b/CHANGELOG.md
 @@ -1,6 +1,8 @@
  # Changelog
- 
+
  ## 0.6.6 (not released yet)
 +
 +- Local optional hooks: luxury spa content with completed-treatment recovery, visit-time extension and native Halloween ornaments; Ctrl-click visitor tracking with a lower-right live inspector. Both are off by default.
- 
+
  ## 0.6.5 (2026-11-28)
- 
-@@ -486,3 +488,11 @@
+
+@@ -486,3 +488,13 @@
  - The log names your graphics driver (maker, card and OpenGL version), and says if the driver lacks a call the game's films need, so a "sound but no picture" report can be traced.
- 
+
  Most of this release was made by @samueleagle91. Thank you!
 +
 +## Local gameplay build
@@ -22,16 +22,19 @@ diff --git a/CHANGELOG.md b/CHANGELOG.md
 +- Local gameplay update: shops and toilets serve multiple guests at once, sideshows can overlap players, and sideshow excitement appeals to every visitor.
 +
 +- Local gameplay update: shops and toilets serve multiple guests at once, sideshows can overlap players, and sideshow excitement appeals to every visitor.
++
++- TPW_MOD_HOOK teleport_pads: optional themed transport pads, native status controls and destination picker, saved routes/excitement, natural ground, and single-cell footprints. Manual four-park testing reported successful; no fresh all-edition playtest sweep.
 diff --git a/CMakeLists.txt b/CMakeLists.txt
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -93,6 +93,12 @@
+@@ -93,6 +93,13 @@
      include/TpiGateFlow.h
      include/TpiGenerations.h
      include/TpiGreatLake.h
 +    include/LiveServiceCounter.h
 +    include/ParallelServices.h
 +    include/SpaServices.h
++    include/TeleportPads.h
 +    include/GuestInspector.h
 +    include/SavedCapacityRefresh.h
 +    include/SideshowEnjoyment.h
@@ -41,7 +44,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
 diff --git a/FIXES.md b/FIXES.md
 --- a/FIXES.md
 +++ b/FIXES.md
-@@ -856,3 +856,70 @@
+@@ -856,3 +856,72 @@
  | overrides/src/sound/TbSoundSampleWAVFile.cpp | _TbSoundSampleWAVFile::GetDataChunk | reads from wherever the bank's shared file happens to be (nothing seeks to the sample before its first read), and a position outside the sample makes the count negative, which Read takes as a huge one | the codec counts the bytes it has asked for (mPortRead); when the file is not at the start + that count it is moved there first, as _CFileAccess::Read does for the MPEG files (src/sound/FileAccess.cpp), the count is what is left of the sample and never negative, and the data ends when the count reaches the size; a file that is where the codec left it reads as on the Mac | every bank streams (CBankFactory::ConstructBank makes a TbMMFileBank) and TbMMFileBank::RegisterBank leaves the file near its end, so a PCM sample (the TPI worlds' rides have them) read on to the end of the file into the 4608-byte pull buffer (heap corruption) and answered a negative chunk, and the sentence's callback pipe then chained its samples without end (the crash in Land of Invention, 2026-11-11) | wavfileseek |
  | overrides/src/sound/TbSoundSampleWAVFile.cpp | _TbSoundSampleWAVFile::Restart | only the seek | the count of the bytes read starts again too | see GetDataChunk | wavfileseek |
  | overrides/src/v5_twins.cpp | TbTList<_LbSEFunction*,_LbSEFunction*> | the explicit instantiation also emits the destructor, RemoveAll and RemoveHead, whose weak copies the linker drops for src/bullfrog/LbSCBack.cpp's specializations | on Windows the specializations are declared ahead of the instantiation, which leaves them to LbSCBack.cpp | COFF refuses an instantiation's copy beside a specialization (a duplicate symbol); contributed by samueleagle91 (tpw-port PR #1) | win |
@@ -112,6 +115,8 @@ diff --git a/FIXES.md b/FIXES.md
 +- TPW_MOD_HOOK spa_services also updates native Halloween gargoyle visual instances. Their type 0 uses the existing unsaved-preview path; no extra buildings, occupancy cells, or saved orphan meshes.
 +
 +- TPW_MOD_HOOK spa_services LoadRides: discard old spa-only skeleton flags and animation selections, consume the original record length, then initialize the replacement native building. Other buildings restore unchanged. This permits new spa models in existing parks without rebuilding or rewriting guest/service state.
++
++- TPW_MOD_HOOK teleport_pads: optional themed transport pads, native status controls and destination picker, saved routes/excitement, natural ground, and single-cell footprints. Manual four-park testing reported successful; no fresh all-edition playtest sweep.
 diff --git a/overrides/assets/importer.cpp b/overrides/assets/importer.cpp
 new file mode 100644
 --- /dev/null
@@ -2683,6 +2688,27 @@ new file mode 100644
 +#include <cstdint>
 +class CPerson; class CObject;
 +namespace spa { bool Enabled(); bool IsSpa(uint16_t id); void CompleteVisit(CPerson*, CObject*); void UpdateDecorations(); }
+diff --git a/overrides/include/TeleportPads.h b/overrides/include/TeleportPads.h
+new file mode 100644
+--- /dev/null
++++ b/overrides/include/TeleportPads.h
+@@ -0,0 +1,16 @@
++// Optional obelisk transport. GPL-3.0-or-later.
++#pragma once
++#include <cstdint>
++class CPerson; class CObject; class ShopStatusPanel; class CMapCell;
++namespace teleport_pad {
++bool Enabled(); bool IsPad(uint16_t);
++uint16_t Destination(const CObject*); int Excitement(const CObject*);
++bool Accepts(const CPerson*,const CObject*); bool Exit(CPerson*,CObject*);
++bool Open(void*); bool Input(int,int,int,uint16_t); void Draw();
++void SetExcitement(CObject*,int);
++void ConfigurePanel(ShopStatusPanel*);
++bool PanelMessage(ShopStatusPanel*,int,int,int);
++bool NaturalGround(const CMapCell*);
++void RefreshFootprint(CObject*,bool force=false);
++void RefreshLoadedFootprints();
++}
 diff --git a/overrides/src/game/GameSys.cpp b/overrides/src/game/GameSys.cpp
 --- a/overrides/src/game/GameSys.cpp
 +++ b/overrides/src/game/GameSys.cpp
@@ -2691,12 +2717,12 @@ diff --git a/overrides/src/game/GameSys.cpp b/overrides/src/game/GameSys.cpp
  #include <cstring>
  #include <ctime>
 +#include "SpaServices.h"
- 
+
  // GameSys.cpp (main app 0x10233de0..0x10237770): the game system. GAMESYSTEM_Tick is the
  // state machine that runs the front end (logo, intro movie, lobby) and the park; the other
 @@ -605,6 +606,8 @@
          break;
- 
+
      case 10: {   // the park
 +        // TPW_MOD_HOOK spa_services: native visual-only ornaments follow their parent spa.
 +        spa::UpdateDecorations();
@@ -2706,7 +2732,7 @@ diff --git a/overrides/src/game/GameSys.cpp b/overrides/src/game/GameSys.cpp
 diff --git a/overrides/src/game/Object.cpp b/overrides/src/game/Object.cpp
 --- a/overrides/src/game/Object.cpp
 +++ b/overrides/src/game/Object.cpp
-@@ -14,6 +14,7 @@
+@@ -14,11 +14,13 @@
  #include "MapCell.h"
  #include "ObjectControl.h"
  #include "ObjectParts.h"
@@ -2714,35 +2740,56 @@ diff --git a/overrides/src/game/Object.cpp b/overrides/src/game/Object.cpp
  #include "ObjectSerialise.h"
  #include "ParkTime.h"
  #include "platform/msl.h"
-@@ -2107,6 +2108,8 @@
+ #include "ppc_math.h"
+ #include "RideDB.h"
++#include "TeleportPads.h"
+ #include "rsse.h"
+ #include "Serialise.h"
+ #include "TbITable.h"
+@@ -796,6 +798,8 @@
+ // 0x101083e0 (396 bytes). A choosable ride that is working, open, has a queue end and room in its queue (and, for a coaster, a usable track). The ride
+ // record is fetched twice at the end: a record whose WhichTrackType is 1 refuses the ride while mF28 is 0, and (the second fetch) so does a 2.
+ int32_t CObject::IsAvailableToChoose() {
++    // TPW_MOD_HOOK teleport_pads: unconfigured or obstructed destinations cannot admit guests.
++    if (teleport_pad::IsPad(mObjectType) && !teleport_pad::Destination(this)) return 0;
+     if ((mFlags & 4) == 0) return 0;
+     if (IsBrokenDown()) return 0;
+     if (IsClosed()) return 0;
+@@ -1818,6 +1822,7 @@
+ // sections, held to 0..40, the sum held to 0..100) times the speed and duration ratios to the level's initial ones, each
+ // held to [0.75, 1.25].
+ int32_t CObject::GetProspectiveExcitementLevel(int32_t a, int32_t b, int32_t c) const {
++    if (teleport_pad::IsPad(mObjectType)) return teleport_pad::Excitement(this);
+     if (RecordOfType(this)->mUIType == 2) {
+         int32_t margin = a - b;
+         if (margin < 0) margin = 0;
+@@ -1866,6 +1871,7 @@
+ // The ride's excitement: with the flag the record's level as it is; else 0 for a level of 0, the sideshow's figure from its
+ // prize, price and chance of winning, or a ride's from its speed, duration and capacity (the word goes back as it is).
+ uint8_t CObject::GetExcitementLevel(bool flag) const {
++    if (teleport_pad::IsPad(mObjectType)) return static_cast<uint8_t>(teleport_pad::Excitement(this));
+     const int32_t level = RecordOfType(this)->Value(kRideSlot_ExcitementLevel).mInteger;
+     if (flag) return static_cast<uint8_t>(level);
+     if (level == 0) return 0;
+@@ -2107,6 +2113,9 @@
  // above 0; when the script holds nobody and MayLoadNext agrees, it loads the head of the queue (ReadyForAdmitting and OnAdmittance) and makes him the
  // person being loaded; in every other case it checks that the person being loaded is in the state of being loaded (0xd) and forgets him when he is not.
  void CObject::LetPeopleOn() {
++    teleport_pad::RefreshFootprint(this);
 +    // TPW_MOD_HOOK parallel_services: drain an old script before giving it a saved concurrent program.
 +    if(parallel_service::Prepare(this))return;
      RSSE_SCRIPT* script = RSSE_GetScriptPointer(static_cast<int32_t>(mF20));
      if (mF64 == 0) {
          const uint32_t held = static_cast<uint32_t>(RSSE_Getvar(RSSE_GetScriptPointer(static_cast<int32_t>(mF20)), 0));
-diff --git a/overrides/src/game/TPCamera.cpp b/overrides/src/game/TPCamera.cpp
---- a/overrides/src/game/TPCamera.cpp
-+++ b/overrides/src/game/TPCamera.cpp
-@@ -34,6 +34,7 @@
- #include "ThingReceivers.h"
- #include "TPAdvisor.h"
- #include "TPCamera.h"
-+#include "GuestInspector.h"
- #include "TPCoaster.h"
- #include "TPEngine.h"
- // TPW_PORT_FIX mods gTpiThemeIsMod/TpiRideCameraFallback | Mac: no such headers | Port: include/TpiGateFlow.h, include/TpiRideCamera.h, the fixes' own headers (tpw-port only) | Why: the fixes' code in this file
-@@ -1171,6 +1172,8 @@
-         return;
-     }
- 
-+    // TPW_MOD_HOOK guest_inspector: optional visitor follow leaves first-person views alone.
-+    guest_inspector::FollowCamera();
-     const uint32_t now = static_cast<uint32_t>(gClock.ReadFixed());
-     bool firstFrame = false;
-     if (gCameraF5AAC != 0) {
+@@ -2426,6 +2435,8 @@
+ // The ride's full name: both sign lines joined with a blank, or without when the first ends with a hyphen (the hyphen is
+ // dropped, and the line is cut to 31 characters first); one line alone as it is.
+ void CObject::GetUIName(char16_t* out, uint32_t size) {
++    // TPW_MOD_HOOK teleport_pads: the second saved sign field holds route settings, not display text.
++    if(teleport_pad::IsPad(mObjectType)){wcsncpy(out,u"Teleport Pad",size);return;}
+     const uint32_t length = wcslen(mSignA);
+     if (length == 0) {
+         wcsncpy(out, mSignB, size);
 diff --git a/overrides/src/game/park/analyser.cpp b/overrides/src/game/park/analyser.cpp
 new file mode 100644
 --- /dev/null
@@ -5347,6 +5394,35 @@ new file mode 100644
 +template<> int32_t SAVEVAR<float>(void* file, float* value, const char* name, int32_t noLog) {
 +    return serialise::SaveVar(file, value, name, noLog);   // 0x100f18d8, 260 bytes
 +}
+diff --git a/overrides/src/game/park/MapCell.cpp b/overrides/src/game/park/MapCell.cpp
+--- a/overrides/src/game/park/MapCell.cpp
++++ b/overrides/src/game/park/MapCell.cpp
+@@ -20,6 +20,7 @@
+ #include "ppc_math.h"
+ #include "RegionEffectCell.h"
+ #include "RideDB.h"
++#include "TeleportPads.h"
+ #include "rsse.h"
+ #include "sprite_engine.h"
+ #include "tb_resource_display.h"
+@@ -858,6 +859,9 @@
+ // 0x1009bc54. The tile word (kind << 16 | index) for the cell's mode and neighbour byte; *rotation gets the table's rotation (plus 0xb4 for a mode 3
+ // straight that does not run along 0x40 / 0x10). The modes 2, 7, 0x1e, 4, 9, 10 and 0x15 (by absolute value) answer 8 with rotation 0.
+ uint32_t CMapCell::GetTile(int32_t* rotation) {
++    // TPW_MOD_HOOK teleport_pads: the default ride tile is exposed orange dirt.
++    // A pad has no foundation slab, so retain the normal park ground instead.
++    if(teleport_pad::NaturalGround(this)){*rotation=0;return 0x37;}
+     // TPW_PORT_FIX mods CMapCell::GetTile | Mac: draws only the stored path links, which do not join footbridges | Port: TPW_MOD_HOOK tpi_worlds, a path's tile also joins straight footbridge neighbours while tpw::TpiWorldInPlay(); the links are not stored | Why: paths at both tunnel mouths must meet the floor without building on it, including in saved parks | Off: the Mac's tile
+     uint8_t neighbours = GetNeighbours();
+     const int32_t type = static_cast<int32_t>(mType);
+@@ -1242,6 +1246,7 @@
+ // 0x1009cf64, 228 bytes: clears the mesh; the height-field tile is set at the cell's place (x = (id - 1) & 0x7f, y = (id - 1) >> 7, 32 bits
+ // so id 0 gives 0x1ffffff). A tile of kind 2 first gets a queue mesh and then the plain tile {0, 8, 0}.
+ void CMapCell::RefreshHFieldTile() {
++    if(teleport_pad::NaturalGround(this)){mTileData[0]=0;mTileData[1]=0x37;mTileData[2]=0;}
+     const uint32_t id = mCellId;
+     mMeshInstance = 0;
+     const int32_t x = static_cast<int32_t>((id - 1) & 0x7f);
 diff --git a/overrides/src/game/people/Arrival.cpp b/overrides/src/game/people/Arrival.cpp
 new file mode 100644
 --- /dev/null
@@ -5552,7 +5628,7 @@ new file mode 100644
 diff --git a/overrides/src/game/people/Person.cpp b/overrides/src/game/people/Person.cpp
 --- a/overrides/src/game/people/Person.cpp
 +++ b/overrides/src/game/people/Person.cpp
-@@ -13,11 +13,14 @@
+@@ -13,11 +13,15 @@
  #include "m3d2.h"
  #include "MainBalance.h"
  #include "ObjectControl.h"
@@ -5563,11 +5639,12 @@ diff --git a/overrides/src/game/people/Person.cpp b/overrides/src/game/people/Pe
  #include "platform/macdoze.h"
  #include "ppc_math.h"
  #include "RideDB.h"
++#include "TeleportPads.h"
 +#include "SpaServices.h"
  #include "rsse.h"
  #include "Serialise.h"
  #include "TbTimeDiff.h"
-@@ -39,6 +42,7 @@
+@@ -39,6 +43,7 @@
  #include "World.h"
  #include "WorldSavvy.h"
  #include <cmath>
@@ -5575,7 +5652,16 @@ diff --git a/overrides/src/game/people/Person.cpp b/overrides/src/game/people/Pe
  #include <cstddef>
  #include <cstdint>
  #include <cstring>
-@@ -714,6 +718,8 @@
+@@ -637,6 +642,8 @@
+
+ // 0x101185f8
+ uint32_t CPerson::CalculateOptionScore(CObject* object) {
++    // TPW_MOD_HOOK teleport_pads: only guests in the selected preference band choose transport.
++    if (teleport_pad::IsPad(object->mObjectType) && !teleport_pad::Accepts(this,object)) return 0;
+     uint8_t* self = Bytes(this);
+     uint8_t* obj = Bytes(object);
+
+@@ -714,6 +721,8 @@
      if (exDiff < 0) exDiff = 0;
      else if (exDiff > 0x32) exDiff = 0x32;
      int32_t exMatch = (0x32 - exDiff) * 2;
@@ -5584,25 +5670,25 @@ diff --git a/overrides/src/game/people/Person.cpp b/overrides/src/game/people/Pe
      uint32_t exWeight;
      if ((object->GetExcitementLevel(true) & 0xffu) == 0) exWeight = 0;
      else exWeight = static_cast<uint32_t>(Bal_2(28)) & 0xffff;
-@@ -736,13 +742,13 @@
+@@ -736,13 +745,13 @@
      CTRACE(7, kHungerText, static_cast<uint32_t>(hungerAmount) & 0xffu, DbWord(reinterpret_cast<const RideInfo*>(db), kSlot148), hungerMatch);
- 
+
      // toilet
 -    bool indoor = (Half(obj, 0x2e) & 1u) != 0;
 +    bool indoor = ((Half(obj, 0x2e) & 1u) != 0) || spa::IsSpa(object->GetDBInfo()->mId);
      int32_t toiletAmount = ppc_fctiwz(static_cast<double>(Flt(self, 0x1ac)));
      uint32_t toiletMatch = indoor ? gAmountMatchTable[((static_cast<uint32_t>(toiletAmount) & 0xffu) + 4u) / 5u] : 0u;
      CTRACE(7, kToiletText, static_cast<uint32_t>(toiletAmount) & 0xffu, indoor ? 100 : 0, toiletMatch);
- 
+
      // illness
 -    indoor = (Half(obj, 0x2e) & 1u) != 0;
 +    indoor = ((Half(obj, 0x2e) & 1u) != 0) || spa::IsSpa(object->GetDBInfo()->mId);
      int32_t illnessAmount = ppc_fctiwz(static_cast<double>(Flt(self, 0x1b0)));
      uint32_t illnessMatch = indoor ? gAmountMatchTable[((static_cast<uint32_t>(illnessAmount) & 0xffu) + 4u) / 5u] : 0u;
      CTRACE(7, kIllnessText, static_cast<uint32_t>(illnessAmount) & 0xffu, indoor ? 100 : 0, illnessMatch);
-@@ -756,10 +762,8 @@
+@@ -756,10 +765,8 @@
      CTRACE(7, kBaseText, scoreU);
- 
+
      uint32_t age = static_cast<uint32_t>(object->GetObjectAge());
 -    if (age <= static_cast<uint32_t>(Bal_2(18))) {
 -        score = score * Bal_2(19);
@@ -5610,10 +5696,10 @@ diff --git a/overrides/src/game/people/Person.cpp b/overrides/src/game/people/Pe
 -    }
 +    // TPW_MOD_HOOK parallel_services: coasters stay new two years; attraction appeal then fades smoothly to a lasting 80% floor.
 +    score=parallel_service::AppealScore(score,static_cast<int>(age),Bal_2(18),Bal_2(19),object->IsCoaster()!=0,object->GetDBInfo()->mUIType);
- 
+
      CWeather* weather = gWorld->GetWeather();
      // TPW_PORT_FIX mods CPerson::CalculateOptionScore | Mac: while it rains an indoor ride's score is multiplied by DecisionVariable3 | Port: TPW_MOD_HOOK tpi_worlds (gModTpiWorlds, include/TpiGenerations.h): not in one of the mod's worlds with its TpiPeeps.sam read (tpw::TpiGenerationsInPlay), where the rain's effect is Theme Park Inc's per-generation weather effects instead (CParkTime::Update); Theme Park Inc's Standard.sam marks DecisionVariable3 "Not USED ANY MORE" | Why: tpw-mods tpi-worlds generations | Off: the Mac's
-@@ -820,6 +824,8 @@
+@@ -820,6 +827,8 @@
  // 0x10119068
  int32_t CPerson::ScoreOnCloserInspection(CObject* object) {
      if (object->IsDirty() != 0) return 100;
@@ -5622,7 +5708,7 @@ diff --git a/overrides/src/game/people/Person.cpp b/overrides/src/game/people/Pe
      int32_t preferred = GetPreferredExcitement();
      int32_t level = object->GetExcitementLevel(false);
      int32_t diff = (preferred & 0xff) - (level & 0xff);
-@@ -941,6 +947,8 @@
+@@ -941,6 +950,8 @@
          return;
      }
      WinningMods(object);
@@ -5631,8 +5717,8 @@ diff --git a/overrides/src/game/people/Person.cpp b/overrides/src/game/people/Pe
      int32_t afterValue = ppc_fctiwz(static_cast<double>(Fld_2<float>(self, 0x20c)));
      int32_t beforeValue = ppc_fctiwz(static_cast<double>(Fld_2<float>(self, 0x19c)));
      int32_t change = (static_cast<int32_t>(static_cast<uint32_t>(beforeValue) & 0xffu) - static_cast<int32_t>(static_cast<uint32_t>(afterValue) & 0xffu)) * 3;
-@@ -1040,6 +1048,8 @@
- 
+@@ -1040,6 +1051,8 @@
+
  // 0x10119c0c
  void CPerson::ExtraExcitementEffects(const CObject* object) {
 +    // Game excitement is handled for every play, with no physical-ride nausea or preference matching.
@@ -5640,16 +5726,16 @@ diff --git a/overrides/src/game/people/Person.cpp b/overrides/src/game/people/Pe
      if ((object->GetExcitementLevel(false) & 0xff) == 0) return;
      int32_t preferred = GetPreferredExcitement() & 0xff;
      int32_t diff = preferred - (object->GetExcitementLevel(false) & 0xff);
-@@ -1091,6 +1101,8 @@
+@@ -1091,6 +1104,8 @@
      value = UDiv100(value);
      value = UDiv100(value * happyFactor);
- 
+
 +    // TPW_MOD_HOOK sideshow_enjoyment: off is original; on adds bounded tolerance for worthwhile risky sideshows.
 +    if (object->GetDBInfo()->mUIType == 2) value = sideshow_enjoyment::Willingness(value, chance, prize, price);
      uint32_t opinion = (value - price) * 10 + 0x32;
      int32_t type = object->GetDBInfo()->mUIType;
      if (type == 2) {
-@@ -1126,6 +1138,9 @@
+@@ -1126,6 +1141,9 @@
              Fld_2<int32_t>(self, 0x1c8) = Fld_2<int32_t>(self, 0x1c8) + 1;
          }
      }
@@ -5659,7 +5745,7 @@ diff --git a/overrides/src/game/people/Person.cpp b/overrides/src/game/people/Pe
      PayPricePerUseForObject(object);
      object->HadCustomer();
      float cost = static_cast<float>(object->GetDBInfo()->Value(kRideSlot_FatigueEffect).mInteger);
-@@ -1294,6 +1309,10 @@
+@@ -1294,6 +1312,10 @@
      }
      default: break;
      }
@@ -5667,12 +5753,12 @@ diff --git a/overrides/src/game/people/Person.cpp b/overrides/src/game/people/Pe
 +    // TPW_MOD_HOOK parallel_services: optional restaurant bathroom break, once per completed purchase.
 +    int relief=parallel_service::RestaurantToiletRelief(object);
 +    if(relief>0)Fl(self,0x1ac)=std::max(0.0f,Fl(self,0x1ac)-static_cast<float>(relief));
- 
+
      int32_t kind = info->Value(kRideSlot_AppearanceEffect).mInteger;
      if (kind == 1) {
-@@ -1395,8 +1414,13 @@
+@@ -1395,8 +1417,13 @@
  }  // namespace
- 
+
  // 0x1011b004
 -void CPerson::LosingMods(CObject*) {
 +void CPerson::LosingMods(CObject* object) {
@@ -5684,22 +5770,23 @@ diff --git a/overrides/src/game/people/Person.cpp b/overrides/src/game/people/Pe
 +    }
      LowerHappiness(static_cast<Amount>(1));
  }
- 
+
 diff --git a/overrides/src/game/people/PersonQueue.cpp b/overrides/src/game/people/PersonQueue.cpp
 --- a/overrides/src/game/people/PersonQueue.cpp
 +++ b/overrides/src/game/people/PersonQueue.cpp
-@@ -15,6 +15,7 @@
+@@ -15,6 +15,8 @@
  #include "ObjectParts.h"
  #include "ppc_math.h"
  #include "RideDB.h"
++#include "TeleportPads.h"
 +#include "ParallelServices.h"
  #include "rsse.h"
  #include "Serialise.h"
  #include "ThingParts2.h"
-@@ -127,7 +128,9 @@
+@@ -127,7 +129,9 @@
          }
      }
- 
+
 -    if (Low8(At_4<float>(p, 0x19c)) == 0 || At_4<int32_t>(p, 0x1bc) == 0 || gWorld->IsParkClosed() != 0) {
 +    // TPW_MOD_HOOK parallel_services: happy paying guests renew an expired visit; negative expiry cannot be missed.
 +    if(parallel_service::Enabled()&&peep->IsInsidePark())parallel_service::RenewVisitIfHappy(this);
@@ -5707,7 +5794,7 @@ diff --git a/overrides/src/game/people/PersonQueue.cpp b/overrides/src/game/peop
          LowerHappiness(static_cast<Amount>(2));
          gWorld->ParkGates_GetStatus();
          MapId sides[2];
-@@ -779,7 +782,8 @@
+@@ -779,7 +783,8 @@
  void CPerson::ProcessStateBeingLoaded() {
      uint8_t* self = Bytes(this);
      CThing* me = reinterpret_cast<CThing*>(this);
@@ -5717,8 +5804,8 @@ diff --git a/overrides/src/game/people/PersonQueue.cpp b/overrides/src/game/peop
      if (walks == 2) {
          CTRACE(2, "Person %d: Got stuck in middle of very short queue step - this shouldn't happen\n");
          walks = 0;
-@@ -934,7 +938,9 @@
- 
+@@ -934,7 +939,9 @@
+
  // 0x1011e2e8
  void CPerson::ProcessStateLeavingPark() {
 -    if (*At_3<int32_t>(this, 0x1bc) > 0 && (Fctiwz(*At_3<float>(this, 0x19c)) & 0xff) != 0 && !gWorld->IsParkClosed() &&
@@ -5728,8 +5815,8 @@ diff --git a/overrides/src/game/people/PersonQueue.cpp b/overrides/src/game/peop
          reinterpret_cast<CPeep*>(this)->IsInsidePark()) {
          CTRACE(2, "Make up your mind!\n");
          *At_3<int32_t>(this, 0x188) = 0;
-@@ -1174,7 +1180,12 @@
- 
+@@ -1174,7 +1181,12 @@
+
  // 0x1011f0b8: in state 0xb at the front of the queue (+0x1f1 is 0).
  bool CPerson::ReadyForAdmitting() const {
 -    return Fld_2<int32_t>(Raw(this), 0x220) == 0xb && Fld_2<uint8_t>(Raw(this), 0x1f1) == 0;
@@ -5740,9 +5827,9 @@ diff --git a/overrides/src/game/people/PersonQueue.cpp b/overrides/src/game/peop
 +        return object->GetPositionInQueue(reinterpret_cast<const CThing*>(this)->GetThingId())==0;
 +    return state == 0xb && Fld_2<uint8_t>(Raw(this), 0x1f1) == 0;
  }
- 
+
  // CPerson::ModelState 0x1011fdb4, OnAdmittance 0x1011f114, GetDebagged 0x1011b594, MakeMajorDecision 0x10118430 (unit v5543).
-@@ -1198,6 +1209,11 @@
+@@ -1198,6 +1210,11 @@
      uint16_t id = reinterpret_cast<CThing*>(this)->GetThingId().mIndex;
      CTRACE(2, kAdmitText, static_cast<uint32_t>(id), static_cast<uint32_t>(ride));
      Fld<int32_t>(self, 0x1f8) = 1;
@@ -5752,9 +5839,18 @@ diff --git a/overrides/src/game/people/PersonQueue.cpp b/overrides/src/game/peop
 +        SetState(static_cast<PersonState>(0xd));
 +    }
  }
- 
+
  // 0x1011f1b8
-@@ -1274,7 +1290,9 @@
+@@ -1242,6 +1259,8 @@
+     uint16_t rideId = *At_3<uint16_t>(this, 0x1dc);
+     uint16_t id = ThingIdOf(this);
+     CTRACE(2, kLeaving, static_cast<uint32_t>(id), static_cast<uint32_t>(rideId));
++    // TPW_MOD_HOOK teleport_pads: resume normal walking at the remote path, keeping the local exit intact.
++    if (teleport_pad::Exit(this,ride)) return 1;
+     MapPos first{}, second{};
+     ride->GetStandPoint(1, &first, &second);
+     reinterpret_cast<CPeep*>(this)->Teleport(first, second);
+@@ -1274,7 +1293,9 @@
      reinterpret_cast<CPeep*>(this)->UpdateTurn();
      uint16_t id = reinterpret_cast<CThing*>(this)->GetThingId().mIndex;
      if ((Bytes(gWorld) != nullptr) && ((gWorld->mTurn & 3u) == (static_cast<uint32_t>(id) & 3u))) {
@@ -6096,33 +6192,49 @@ new file mode 100644
 diff --git a/overrides/src/game/rides/RideDB.cpp b/overrides/src/game/rides/RideDB.cpp
 --- a/overrides/src/game/rides/RideDB.cpp
 +++ b/overrides/src/game/rides/RideDB.cpp
-@@ -18,6 +18,7 @@
+@@ -18,6 +18,8 @@
  #include "platform/msl.h"
  #include "platform/samsutils.h"
  #include "RideDB.h"
++#include "TeleportPads.h"
 +#include "SpaServices.h"
  #include "rsse.h"
  #include "SkyObjects.h"
  #include "tb_sky.h"
-@@ -154,7 +155,7 @@
+@@ -154,7 +156,7 @@
      if (ride == nullptr || ride->mName == nullptr || ride->mName == gRideMissingName) {
          mNames.GetName(id, buffer, static_cast<int32_t>(size));
          // TPW_PORT_FIX mods CRideDatabase::GetTypeName | Mac: an id the built-in name table has no row for gives an empty name | Port: TPW_MOD_HOOK tpi_worlds (gModTpiWorlds, include/TpiWorlds.h): then the record's own name (mTypeName, which the loader below fills from the item's Info.Name for such an id) when the database has the record; off, or a known id, the Mac's | Why: tpw-mods tpi-worlds; the converter's items have ids outside the table, so their names can only come from their own files
 -        if (gModTpiWorlds && ride != nullptr && size != 0 && buffer[0] == 0) wcsncpy(buffer, ride->mTypeName, size);
-+        if ((gModTpiWorlds || (ride && spa::IsSpa(ride->mId))) && ride != nullptr && size != 0 && buffer[0] == 0) wcsncpy(buffer, ride->mTypeName, size);
++        if ((gModTpiWorlds || (ride && (spa::IsSpa(ride->mId)||teleport_pad::IsPad(ride->mId)))) && ride != nullptr && size != 0 && buffer[0] == 0) wcsncpy(buffer, ride->mTypeName, size);
      } else {
          wcsncpy(buffer, ride->mName, size);
      }
-@@ -565,7 +566,8 @@
+@@ -565,7 +567,8 @@
      if (found == nullptr || found->mName == nullptr || found->mName == gRideMissingName) {
          mNames.GetName(id, ride->mTypeName, 0x40);
          // TPW_PORT_FIX mods CRideDatabase record load, mTypeName | Mac: an id the built-in name table has no row for leaves the type name empty | Port: TPW_MOD_HOOK tpi_worlds (gModTpiWorlds, include/TpiWorlds.h): then the item's Info.Name (its .sam, the quotes already removed by the balance reader), widened character by character and cut to 63; off, or a known id, the Mac's | Why: tpw-mods tpi-worlds; the converter's items have ids outside the table, and their names are Theme Park Inc's Info.Name texts
 -        if (gModTpiWorlds && ride->mTypeName[0] == 0) tpw::TpiCopyAscii(ride->Value(kRideSlot_Name).mString, ride->mTypeName, 0x40);
 +        // TPW_MOD_HOOK spa_services: custom spa type names come from their own SAM.
-+        if ((gModTpiWorlds || spa::IsSpa(id)) && ride->mTypeName[0] == 0) tpw::TpiCopyAscii(ride->Value(kRideSlot_Name).mString, ride->mTypeName, 0x40);
++        if ((gModTpiWorlds || spa::IsSpa(id) || teleport_pad::IsPad(id)) && ride->mTypeName[0] == 0) tpw::TpiCopyAscii(ride->Value(kRideSlot_Name).mString, ride->mTypeName, 0x40);
      } else {
          wcsncpy(ride->mTypeName, found->mName, 0x40);
      }
+@@ -578,9 +581,13 @@
+             nullptr, nullptr, ride->Value(kRideSlot_EngineFootprintWidthOverride).mInteger,
+             ride->Value(kRideSlot_EngineFootprintHeightOverride).mInteger);
+     } else {
++        // TPW_MOD_HOOK teleport_pads: no generated terrain skirt. Its decorative
++        // mesh has no ground faces; generating a skirt selects an orange fallback
++        // texture across the pad/entry tiles instead of leaving the park ground.
++        const uint32_t loadFlags = teleport_pad::IsPad(id) ? 0xb24a8u : 0xb24a9u;
+         ride->mRideTypeNumber = LoadRideType(folder.mData, item.mName.mData,
+             ride->Value(kRideSlot_Shape).mShape, ride->Value(kRideSlot_Hoarding).mShape,
+-            0xb24a9 | headFlags, ride->mId, ride->Value(kRideSlot_NumSimultAnims).mInteger,
++            loadFlags | headFlags, ride->mId, ride->Value(kRideSlot_NumSimultAnims).mInteger,
+             nullptr, nullptr, 0, 0);
+         if (ride->mRideTypeNumber != 0 && ride->Value(kRideSlot_WhichTrackType).mInteger == 3) {
+             CCoasterBalance coaster;
 diff --git a/overrides/src/game/rides/TPRide.cpp b/overrides/src/game/rides/TPRide.cpp
 --- a/overrides/src/game/rides/TPRide.cpp
 +++ b/overrides/src/game/rides/TPRide.cpp
@@ -6137,7 +6249,7 @@ diff --git a/overrides/src/game/rides/TPRide.cpp b/overrides/src/game/rides/TPRi
 @@ -1447,12 +1448,14 @@
          tag_sMesh* mesh = set->mHeads;
          tag_sM3D2Header* header = mesh->mHeader;
- 
+
 +        // TPW_MOD_HOOK spa_services: a spa can adopt a different native building without restoring stale skeleton flags.
 +        const bool spaVisual=spa::IsSpa(static_cast<uint16_t>(set->mFF8));
          bool same;
@@ -6166,12 +6278,18 @@ diff --git a/overrides/src/game/rides/TPRide.cpp b/overrides/src/game/rides/TPRi
          }
 +        if(spaVisual) SetCurRideAnim(set,0,0,2,1000.0f,0);
      }
- 
+
      MReleaseFreeF(block);
 diff --git a/overrides/src/game/save/SaveLoad.cpp b/overrides/src/game/save/SaveLoad.cpp
 --- a/overrides/src/game/save/SaveLoad.cpp
 +++ b/overrides/src/game/save/SaveLoad.cpp
-@@ -44,6 +44,8 @@
+@@ -39,11 +39,14 @@
+ // TPW_PORT_FIX goldbadge gPortRideBadges | Mac: no such header | Port: include/RideBadges.h, the fix's own header (tpw-port only) | Why: the fix's code in this file
+ #include "RideBadges.h"
+ #include "RideDB.h"
++#include "TeleportPads.h"
+ #include "rsse.h"
+ #include "SaveLegalText.inc"
  #include "SaveLoad.h"
  // TPW_PORT_FIX rideloadskip SkippedTimeControls | Mac: no such header | Port: include/SavedRideTypes.h, the fix's own header (tpw-port only) | Why: the fix's code in this file
  #include "SavedRideTypes.h"
@@ -6180,7 +6298,7 @@ diff --git a/overrides/src/game/save/SaveLoad.cpp b/overrides/src/game/save/Save
  #include "Serialise.h"
  #include "SkyObjects.h"
  #include "TbError.h"
-@@ -1400,6 +1402,21 @@
+@@ -1400,6 +1403,21 @@
      RepairTpiOutsideFeatures();
      // TPW_PORT_FIX mods CSaveLoad::PostLoadOperations | Mac: (none: a ride keeps the remaining life it saved) | Port: TPW_MOD_HOOK tpi_worlds: in one of the mod's worlds, each placed ride that no longer wears (its record's WearRate 0 at its level) and is not condemned gets its remaining life back to 100 (RepairTpiSpecialRides, include/TpiSaveRepair.h) | Why: the mod's converter 28 gives Theme Park Inc's special rides (Info.IsSpecial, which Theme Park Inc never wears out, as they cannot be rebuilt) WearRate 0, but a park keeps each ride's worn life, and one saved with no life left would still be condemned at its next breakdown (Addable13, Discord, 0.5.6); off, or an original world, a park loads as it was saved
      RepairTpiSpecialRides();
@@ -6202,7 +6320,7 @@ diff --git a/overrides/src/game/save/SaveLoad.cpp b/overrides/src/game/save/Save
      // TPW_PORT_FIX mods CSaveLoad::PostLoadOperations | Mac: (none: a park keeps the land it saved) | Port: TPW_MOD_HOOK tpi_worlds: in one of the mod's worlds, the gate ground a new park now owns (tpw::TpiOwnGateGround, include/TpiGateBuild.h) is the park's: only flag 0x40 is cleared, only on those cells, so a second load changes nothing | Why: a park saved before this fix kept that ground unowned beside Theme Park Inc's gate (Piro, Discord, 0.6.0); off, or an original world, a park loads as it was saved
      tpw::TpiOwnGateGround(gGameWorld->mMapCells, gHoardingLeft, gHoardingRight, gHoardingBottom);
      // TPW_PORT_FIX flyzoneload CSaveLoad::PostLoadOperations | Mac: (none: the fence extents stay the level's start fence's, LLCC_BuildHoardingDB being their only writer, and GAMESYSTEM_Tick's FLY_SetFlyZone overwrites the saved fly zone with them every 32 ticks) | Port: once the fence's cells are back (after the TPI Worlds mod's fence repair), its extents are those of a read-only walk of the loaded fence, or, when it does not close, of the saved fly zone (tpw::RecalculateHoardingExtents, src/game/park/LLCellRide.cpp); a new park and a land purchase are as before | Why: a flying tour (Jurassic Tours, the SimCoaster/TPI mod's Flying Pelican) based on land bought after the level's start was outside the fly zone after a load and flew diagonally off the map for its ride time, then as long again back (Addable13); Theme Park World and the TPI Worlds mod's worlds alike
-@@ -1413,6 +1430,10 @@
+@@ -1413,6 +1431,12 @@
      // TPW_PORT_FIX balloonpop CSaveLoad::PostLoadOperations | Mac: (none: a lost balloon's script goes to the pop command, fades out and ends, so none is saved) | Port: each script of the balloon sprite set that no visitor holds and whose next code word lies outside the script code goes to the pop command, as CPerson::MakeBalloonPop sends a lost balloon there | Why: MakeBalloonPop sent lost balloons outside the script code in earlier port builds (src/game/people/Person.cpp), and parks saved by them keep them, frozen on the path; contributed by samueleagle91 (tpw-port PR #60)
      PopLostBalloons();
      // TPW_PORT_FIX researchmsg CSaveLoad::PostLoadOperations | Mac: (none: a category moves on as its project finishes, so none is saved on a finished one) | Port: each research category whose current project is finished moves on to its next one, as ResearchPanelCategoryComplete does when the category-updated message reaches it | Why: the translation's message type 0 (include/ThingReceivers.h) never reached it, so parks saved by earlier port builds keep categories on finished projects that no message will move on; contributed by samueleagle91 (tpw-port PR #57)
@@ -6210,35 +6328,31 @@ diff --git a/overrides/src/game/save/SaveLoad.cpp b/overrides/src/game/save/Save
 +    parallel_service::UnlockStarterServices(gGameWorld);
 +    // TPW_MOD_HOOK parallel_services: upgrade old short timers once, recognizing their original creation-age budget.
 +    parallel_service::RefreshVisitorWindows(gGameWorld);
++    // TPW_MOD_HOOK teleport_pads: release the old unused pad tile and refresh its natural ground.
++    teleport_pad::RefreshLoadedFootprints();
      MoveFinishedResearchOn();
      ADV_Kill(1);
      if (gPlayerSettings.mCurrent.mDetail == 0) {
-diff --git a/overrides/src/game/ui/UI_Base.cpp b/overrides/src/game/ui/UI_Base.cpp
---- a/overrides/src/game/ui/UI_Base.cpp
-+++ b/overrides/src/game/ui/UI_Base.cpp
-@@ -1,6 +1,7 @@
- // UI_Base.cpp: name proven by __sinit_UI_Base_cpp in the main application.
- 
- #include "ActionRecorder.h"
-+#include "../../../../platform/CheatMenu.h"
- #include "Advisor.h"
- #include "CFixableTime.h"
- #include "CFixedTime.h"
-@@ -742,12 +743,14 @@
- // (InterfaceMessageQueue::Post) sends them to the key capture's, the keyboard or the focus window. The key is a 16-bit value
- // sign-extended into the word. The Mac answers gUIActive != 0 in r3.
- bool UI_Keydown(int16_t key, int32_t flags) {
-+    if (gUIActive && cheat_menu::HandleKey(key, flags, true)) return true;
-     if (gUIActive == 0) return false;
-     UI_PostMessage(reinterpret_cast<InterfaceWindow*>(1), 0x1000a, key, flags);
-     return true;
- }
- 
- bool UI_Keyup(int16_t key, int32_t flags) {
-+    if (gUIActive && cheat_menu::HandleKey(key, flags, false)) return true;
-     if (gUIActive == 0) return false;
-     UI_PostMessage(reinterpret_cast<InterfaceWindow*>(1), 0x1000b, key, flags);
-     return true;
+diff --git a/overrides/src/game/TPCamera.cpp b/overrides/src/game/TPCamera.cpp
+--- a/overrides/src/game/TPCamera.cpp
++++ b/overrides/src/game/TPCamera.cpp
+@@ -34,6 +34,7 @@
+ #include "ThingReceivers.h"
+ #include "TPAdvisor.h"
+ #include "TPCamera.h"
++#include "GuestInspector.h"
+ #include "TPCoaster.h"
+ #include "TPEngine.h"
+ // TPW_PORT_FIX mods gTpiThemeIsMod/TpiRideCameraFallback | Mac: no such headers | Port: include/TpiGateFlow.h, include/TpiRideCamera.h, the fixes' own headers (tpw-port only) | Why: the fixes' code in this file
+@@ -1171,6 +1172,8 @@
+         return;
+     }
+
++    // TPW_MOD_HOOK guest_inspector: optional visitor follow leaves first-person views alone.
++    guest_inspector::FollowCamera();
+     const uint32_t now = static_cast<uint32_t>(gClock.ReadFixed());
+     bool firstFrame = false;
+     if (gCameraF5AAC != 0) {
 diff --git a/overrides/src/game/ui/admission_guide.inc b/overrides/src/game/ui/admission_guide.inc
 new file mode 100644
 --- /dev/null
@@ -6821,25 +6935,25 @@ diff --git a/overrides/src/game/ui/ui_2dmap.cpp b/overrides/src/game/ui/ui_2dmap
 +bool MapInput(CUI2DMap*, int32_t, int32_t, int32_t);
 +void Draw(CUI2DMap*, bfl::draw::CDraw&);
 +}
- 
+
  namespace {
- 
+
 @@ -177,6 +193,7 @@
      MacAt<int32_t>(self, 0x10) = gUIPointerX;
      MacAt<int32_t>(self, 0x14) = gUIPointerY;
      panel->CaptureKb(0);
 +    patrol::Open(panel);
- 
+
      InterfaceWindow* title = panel->GetWindow(0x991);
      InterfaceDrawObject* sprite = mappanel_callee::NewTextSprite();
 @@ -296,6 +313,7 @@
- 
+
  int32_t CUI2DMap::MapCallback(InterfaceWindow* window, int32_t message, int32_t a, int32_t b) {
      CUI2DMap* self = this;
 +    if (patrol::Panel(window, message, a, b)) return 0;
      auto goDefault = [&]() { return window->CallDefaultWindowHandler(message, a, b); };
      auto move = [&](int32_t direction, float amount) { self->MoveCentre(static_cast<EUI2DMapMoveDirection>(direction), amount); };
- 
+
 @@ -329,6 +347,7 @@
          self->UpdateMapZoom();
          return goDefault();
@@ -6849,7 +6963,7 @@ diff --git a/overrides/src/game/ui/ui_2dmap.cpp b/overrides/src/game/ui/ui_2dmap
          self->HostArea()->FreeMemory();   // the Mac's area at 0x2c (ui_main.h)
          gei_Display.SetFogColor(U(self, 8));
 @@ -479,6 +498,7 @@
- 
+
  int32_t CUI2DMap::MapAreaCallbackResult(InterfaceWindow* window, int32_t message, int32_t a, int32_t b) {
      CUI2DMap* map = this;
 +    if (patrol::MapInput(map, message, a, b)) return 0;
@@ -6857,9 +6971,9 @@ diff --git a/overrides/src/game/ui/ui_2dmap.cpp b/overrides/src/game/ui/ui_2dmap
          Field<int32_t>(map, 0x10) = static_cast<int32_t>(static_cast<uint32_t>(a) >> 16);
          Field<int32_t>(map, 0x14) = static_cast<int32_t>(static_cast<uint32_t>(a) & 0xffff);
 @@ -984,6 +1004,7 @@
- 
+
      if ((Word(map, 0x18) & 0x10) != 0) DrawCoasterTracks();
- 
+
 +    patrol::Draw(this, draw);
      flags = 0xc;
      SpriteList_2* list = nullptr;
@@ -7339,6 +7453,32 @@ new file mode 100644
 +// devtools/gen_game_tables.py (include/WindowScripts.inc).
 +
 +int16_t gAllShowsScript[] = {TPW_WINDOW_SCRIPT_102A8B42};          // 0x102a8b42, CreateAllShowsPanel 0x10196ed0
+diff --git a/overrides/src/game/ui/UI_Base.cpp b/overrides/src/game/ui/UI_Base.cpp
+--- a/overrides/src/game/ui/UI_Base.cpp
++++ b/overrides/src/game/ui/UI_Base.cpp
+@@ -1,6 +1,7 @@
+ // UI_Base.cpp: name proven by __sinit_UI_Base_cpp in the main application.
+
+ #include "ActionRecorder.h"
++#include "../../../../platform/CheatMenu.h"
+ #include "Advisor.h"
+ #include "CFixableTime.h"
+ #include "CFixedTime.h"
+@@ -742,12 +743,14 @@
+ // (InterfaceMessageQueue::Post) sends them to the key capture's, the keyboard or the focus window. The key is a 16-bit value
+ // sign-extended into the word. The Mac answers gUIActive != 0 in r3.
+ bool UI_Keydown(int16_t key, int32_t flags) {
++    if (gUIActive && cheat_menu::HandleKey(key, flags, true)) return true;
+     if (gUIActive == 0) return false;
+     UI_PostMessage(reinterpret_cast<InterfaceWindow*>(1), 0x1000a, key, flags);
+     return true;
+ }
+
+ bool UI_Keyup(int16_t key, int32_t flags) {
++    if (gUIActive && cheat_menu::HandleKey(key, flags, false)) return true;
+     if (gUIActive == 0) return false;
+     UI_PostMessage(reinterpret_cast<InterfaceWindow*>(1), 0x1000b, key, flags);
+     return true;
 diff --git a/overrides/src/game/ui/ui_bogStatus.cpp b/overrides/src/game/ui/ui_bogStatus.cpp
 new file mode 100644
 --- /dev/null
@@ -8154,16 +8294,32 @@ diff --git a/overrides/src/game/ui/ui_main.cpp b/overrides/src/game/ui/ui_main.c
  #include "FillLenderList.h"
  #include "FS_MasterSave.h"
  #include "FS_Online.h"
-@@ -90,6 +94,8 @@
+@@ -44,6 +48,7 @@
+ #include "port_wasd.h"
+ #include "Quickload.h"
+ #include "RideDB.h"
++#include "TeleportPads.h"
+ #include "rsse.h"
+ #include "SamsUtilities_UVersion_Dtor_UVersion_2.h"
+ #include "Serialise.h"
+@@ -90,6 +95,8 @@
  #include <cstring>
  #include <dlfcn.h>
  #include <new>
 +#include <string>
 +#include <vector>
- 
+
  // ui_main.cpp, main app 0x1017fdf8 and 0x101867f8.
- 
-@@ -1248,6 +1254,11 @@
+
+@@ -1208,6 +1215,7 @@
+                 }
+                 return 0;
+             }
++            if (teleport_pad::Open(UI_GetSelectedObject())) return 1;
+             UIMain_GotoStatusPanelForThing(UI_GetSelectedObject());
+             return 1;
+         }
+@@ -1248,6 +1256,11 @@
          }
          case 7: {
              CThing* peep = UI_GetSelectedPeep();
@@ -8175,16 +8331,18 @@ diff --git a/overrides/src/game/ui/ui_main.cpp b/overrides/src/game/ui/ui_main.c
              if (peep != nullptr) gVisitorStatusPanel.Show(peep);
              return 1;
          }
-@@ -1357,6 +1368,8 @@
- 
+@@ -1357,6 +1370,10 @@
+
  // 0x10183c84, 2408 bytes.
  int32_t Engine_GameWinMsg(InterfaceWindow* window, int32_t message, int32_t a, int32_t b) {
++    // TPW_MOD_HOOK teleport_pads: per-pad controls and a manually picked destination.
++    if (teleport_pad::Input(message,a,b,gIntrface.mF24)) return 0;
 +    if (message == 0x14) cheat_menu::Reset();
 +    if (cheat_menu::ParkInput(window, message, a, b)) return 0;
      if (gGameWinRightDownGuard == 0) {
          gGameWinRightDown = 0;
          gGameWinRightDownGuard = 1;
-@@ -2435,3 +2448,49 @@
+@@ -2435,3 +2452,49 @@
      5,
      5,
  };
@@ -8234,11 +8392,33 @@ diff --git a/overrides/src/game/ui/ui_main.cpp b/overrides/src/game/ui/ui_main.c
 +}
 +}
 +#include "cheat_menu.inc"
+diff --git a/overrides/src/game/ui/ui_ridepanel.cpp b/overrides/src/game/ui/ui_ridepanel.cpp
+--- a/overrides/src/game/ui/ui_ridepanel.cpp
++++ b/overrides/src/game/ui/ui_ridepanel.cpp
+@@ -22,6 +22,7 @@
+ // TPW_PORT_FIX goldbadge gPortRideBadges | Mac: no such header | Port: include/RideBadges.h, the fix's own header (tpw-port only) | Why: the fix's code in this file
+ #include "RideBadges.h"
+ #include "RideDB.h"
++#include "TeleportPads.h"
+ #include "TbColour.h"
+ #include "TbGraphicFile.h"
+ #include "TbITable.h"
+@@ -75,7 +76,9 @@
+     RideInfo* ride = gRideDatabase.GetFirstRide();
+     gRideListType = type;
+     while (ride != nullptr) {
+-        if (ride->mLoadFailed == 0 && ride->mUIType == type &&
++        // TPW_MOD_HOOK teleport_pads: transport is bought under Rides, using a
++        // short parallel service internally so every guest has an independent trip.
++        if (ride->mLoadFailed == 0 && (teleport_pad::IsPad(ride->mId) ? static_cast<int>(type)==0 : ride->mUIType == type) &&
+             ride->Value(static_cast<RideBalanceSlot>(158)).mInteger == 0) {
+             ObjectControl* control = ControlManager()->GetObjectControl(RideId{ride->mId}, 0);
+             if (control->mAvailable != 0) {
 diff --git a/overrides/src/game/ui/ui_shopStatus.cpp b/overrides/src/game/ui/ui_shopStatus.cpp
 new file mode 100644
 --- /dev/null
 +++ b/overrides/src/game/ui/ui_shopStatus.cpp
-@@ -0,0 +1,422 @@
+@@ -0,0 +1,431 @@
 +// ui_shopStatus.cpp: name proven by __sinit_ui_shopStatus_cpp in the main application.
 +
 +#include "analyser.h"
@@ -8255,6 +8435,7 @@ new file mode 100644
 +#include "ObjectControl.h"
 +#include "ppc_math.h"
 +#include "RideDB.h"
++#include "TeleportPads.h"
 +#include "TbITable.h"
 +#include "TbVTag.h"
 +#include "Text.h"
@@ -8420,7 +8601,7 @@ new file mode 100644
 +        } else window->SetText(gUIMainConvertBuffer);
 +
 +        window = mStatusWindow->GetWindow(0xc076);
-+        window->SetValue(object->GetProspectiveCostOfGoods(static_cast<float>(mQuality * 0x32), static_cast<float>(mIngredient)));
++        window->SetValue(teleport_pad::IsPad(object->mObjectType)?0:object->GetProspectiveCostOfGoods(static_cast<float>(mQuality * 0x32), static_cast<float>(mIngredient)));
 +
 +        window = mStatusWindow->GetWindow(0xc077);
 +        double sum4;
@@ -8498,6 +8679,9 @@ new file mode 100644
 +
 +    reinterpret_cast<UIStatusPanel*>(this)->InitEditBox(0xc06e);
 +    mIngredient = 0;
++    if(teleport_pad::IsPad(gShopStatusObject->mObjectType))mF2c=static_cast<int32_t>(gShopStatusObject->GetPricePerUse());
++    // TPW_MOD_HOOK teleport_pads: reuse the native cafe panel with transport controls.
++    teleport_pad::ConfigurePanel(this);
 +}
 +
 +void ShopStatusPanel::DeInitWindow() {}                               // 0x101bd6f8
@@ -8520,7 +8704,9 @@ new file mode 100644
 +
 +    window = mWindow->GetWindow(0xc06b);
 +    if (window != nullptr) {
-+        uint32_t quality = object->GetProductQuality();
++        uint32_t quality = teleport_pad::IsPad(object->mObjectType)
++            ? static_cast<uint32_t>(teleport_pad::Excitement(object)*0x32)
++            : object->GetProductQuality();
 +        lender_callee::WindowSetValue(window, static_cast<int32_t>(quality / 0x32));
 +    }
 +
@@ -8541,6 +8727,7 @@ new file mode 100644
 +
 +    window = mWindow->GetWindow(0xc085);
 +    if (window != nullptr) lender_callee::WindowSetValue(window, static_cast<int32_t>(object->GetPricePerUse()));
++    teleport_pad::ConfigurePanel(this);
 +}
 +
 +// 0x102ad644 (name invented): the window description.
@@ -8549,6 +8736,7 @@ new file mode 100644
 +// 0x101bd9bc (108 bytes)
 +void ShopStatusPanel::ApplyChanges() {
 +    CObject* object = reinterpret_cast<CObject*>(gStaffRoomPanelThing);
++    if(teleport_pad::IsPad(object->mObjectType)){teleport_pad::SetExcitement(object,mQuality);object->SetPricePerUse(mF2c);return;}
 +    object->SetAmountOfSpecialIngredient(mIngredient);
 +    object->SetProductQuality(static_cast<uint8_t>(mQuality * 0x32));
 +    object->SetPricePerUse(mF2c);
@@ -8571,6 +8759,7 @@ new file mode 100644
 +int32_t ShopStatusMsg(InterfaceWindow* window, int32_t message, int32_t a, int32_t b) {
 +    ShopStatusPanel* panel = &gShopStatusPanel;
 +    UIStatusPanel* base = reinterpret_cast<UIStatusPanel*>(panel);
++    if(teleport_pad::PanelMessage(panel,message,a,b))return 0;
 +    if (message == 0x15) {
 +        if (window->setAnimTimer(0x80080, 4000) != 0) window->startAnimTimer(0x80080);
 +    } else if (message == 0x10) {
@@ -9208,43 +9397,6 @@ new file mode 100644
 +};
 +inline const Action* Find(int id) {for(const auto& a:actions) if(a.id==id) return &a;return nullptr;}
 +}
-diff --git a/platform/CrowdTest.h b/platform/CrowdTest.h
-new file mode 100644
---- /dev/null
-+++ b/platform/CrowdTest.h
-@@ -0,0 +1,16 @@
-+// GPL-3.0-or-later. One-shot guest arrival test policy.
-+#pragma once
-+#include <algorithm>
-+namespace crowd_test {
-+constexpr int Action=1000;
-+bool Enabled();
-+inline int OfflineLimit(){return Enabled()?10000:1500;}
-+inline int ExtraGuestsAtLimit(int visitors,int alreadyOnBus,int limit) {
-+ int current=std::max(0,visitors),pending=std::max(0,alreadyOnBus);
-+ if(current>=limit || pending>=limit-current)return 0;
-+ return std::min(500,limit-current-pending);
-+}
-+inline int ExtraGuests(int visitors,int alreadyOnBus) {
-+ return ExtraGuestsAtLimit(visitors,alreadyOnBus,OfflineLimit());
-+}
-+}
-diff --git a/platform/QuickFireStaff.h b/platform/QuickFireStaff.h
-new file mode 100644
---- /dev/null
-+++ b/platform/QuickFireStaff.h
-@@ -0,0 +1,3 @@
-+// GPL-3.0-or-later. Optional one-click staff firing.
-+#pragma once
-+namespace quick_fire { bool Enabled(); }
-diff --git a/platform/UnlimitedStaff.h b/platform/UnlimitedStaff.h
-new file mode 100644
---- /dev/null
-+++ b/platform/UnlimitedStaff.h
-@@ -0,0 +1,3 @@
-+// GPL-3.0-or-later. Optional staff hiring policy, used by StaffDB.
-+#pragma once
-+namespace staff_hiring { bool Enabled(); }
 diff --git a/platform/content_overlay.cpp b/platform/content_overlay.cpp
 --- a/platform/content_overlay.cpp
 +++ b/platform/content_overlay.cpp
@@ -9268,6 +9420,27 @@ diff --git a/platform/content_overlay.h b/platform/content_overlay.h
  // as the game's are (_aztec_205) the .sam of its name without the number (_aztec.sam), whose
  // Info.DownloadedRideNumber and Info.Name this reads, and the files that names, as a ride the game scans for
  // (CRideDatabase::ScanDirectory) would be. A lookup (files.cpp's FindHostPath) finds a file inside such a folder after
+diff --git a/platform/CrowdTest.h b/platform/CrowdTest.h
+new file mode 100644
+--- /dev/null
++++ b/platform/CrowdTest.h
+@@ -0,0 +1,16 @@
++// GPL-3.0-or-later. One-shot guest arrival test policy.
++#pragma once
++#include <algorithm>
++namespace crowd_test {
++constexpr int Action=1000;
++bool Enabled();
++inline int OfflineLimit(){return Enabled()?10000:1500;}
++inline int ExtraGuestsAtLimit(int visitors,int alreadyOnBus,int limit) {
++ int current=std::max(0,visitors),pending=std::max(0,alreadyOnBus);
++ if(current>=limit || pending>=limit-current)return 0;
++ return std::min(500,limit-current-pending);
++}
++inline int ExtraGuests(int visitors,int alreadyOnBus) {
++ return ExtraGuestsAtLimit(visitors,alreadyOnBus,OfflineLimit());
++}
++}
 diff --git a/platform/mods.cmake b/platform/mods.cmake
 --- a/platform/mods.cmake
 +++ b/platform/mods.cmake
@@ -9276,17 +9449,17 @@ diff --git a/platform/mods.cmake b/platform/mods.cmake
  set(TPW_MODS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../tpw-mods CACHE PATH "The tpw-mods folder whose mods the launcher is built with")
  # The hooks a mod.json may name (its "hooks"), each a TPW_MOD_HOOK comment in the game's code and a field of mods.h's Hooks.
 -set(TPW_MOD_HOOKS strike_gate strike_messages staff_bridge_wander land_rough_edges land_fair_price land_thin_strips land_unbought ps1_badge ps1_ground ps1_save_repair ps1_pick_rotation tpi_worlds tpi_islands entertainer_second_acts ps2_characters)
-+set(TPW_MOD_HOOKS guest_inspector spa_services large_crowds live_service_counter parallel_services refresh_saved_capacities sideshow_enjoyment cheat_menu quick_fire_staff unlimited_staff admission_guide patrol_manager strike_gate strike_messages staff_bridge_wander land_rough_edges land_fair_price land_thin_strips land_unbought ps1_badge ps1_ground ps1_save_repair ps1_pick_rotation tpi_worlds tpi_islands entertainer_second_acts ps2_characters)
++set(TPW_MOD_HOOKS teleport_pads guest_inspector spa_services large_crowds live_service_counter parallel_services refresh_saved_capacities sideshow_enjoyment cheat_menu quick_fire_staff unlimited_staff admission_guide patrol_manager strike_gate strike_messages staff_bridge_wander land_rough_edges land_fair_price land_thin_strips land_unbought ps1_badge ps1_ground ps1_save_repair ps1_pick_rotation tpi_worlds tpi_islands entertainer_second_acts ps2_characters)
  # The categories a mod.json may name (its "category"), in the order the launcher's Mods box shows their groups. A mod
  # without one is in Gameplay. The launcher spells them too (launcher/ui/launcher_ui.cpp, LauncherUi::ModCategories).
  set(TPW_MOD_CATEGORIES "Bonus Content" "Gameplay")
 diff --git a/platform/mods.cpp b/platform/mods.cpp
 --- a/platform/mods.cpp
 +++ b/platform/mods.cpp
-@@ -9,9 +9,45 @@
+@@ -9,9 +9,48 @@
  #include "ThingReceivers.h"
  #include "TpiWorlds.h"
- 
+
 +namespace quick_fire { bool active = false; bool Enabled() { return active; } }
 +
 +namespace cheat_menu { bool active = false; bool Enabled() { return active; } }
@@ -9307,14 +9480,17 @@ diff --git a/platform/mods.cpp b/platform/mods.cpp
 +
 +namespace guest_inspector {bool active=false;bool Enabled(){return active;}}
 +
++namespace teleport_pad {bool active=false;bool Enabled(){return active;}}
++
 +namespace spa {bool active=false;bool Enabled(){return active;}}
 +
 +namespace crowd_test {bool active=false;bool Enabled(){return active;}}
 +
  namespace tpw::mods {
- 
+
  void Apply(const Hooks& hooks) {
 +    guest_inspector::active=hooks.guestInspector;
++    teleport_pad::active=hooks.teleportPads;
 +    spa::active=hooks.spaServices;
 +    crowd_test::active=hooks.largeCrowds;
 +    service_counter::active=hooks.liveServiceCounter;
@@ -9332,11 +9508,12 @@ diff --git a/platform/mods.cpp b/platform/mods.cpp
 diff --git a/platform/mods.h b/platform/mods.h
 --- a/platform/mods.h
 +++ b/platform/mods.h
-@@ -22,6 +22,21 @@
- 
+@@ -22,6 +22,22 @@
+
  // What the mods that are on switch on, one field a hook (its TPW_MOD_HOOK name). All off: the original game.
  struct Hooks {
 +    bool guestInspector=false; // guest_inspector: Ctrl-click pinned visitor stats
++    bool teleportPads=false; // teleport_pads: optional transport pads
 +    bool spaServices=false; // spa_services: opt-in themed luxury shops
 +    bool largeCrowds=false; // large_crowds: offline visitor ceiling 10000
 +    bool liveServiceCounter=false; // live_service_counter: display only
@@ -9354,6 +9531,14 @@ diff --git a/platform/mods.h b/platform/mods.h
      bool strikeGate = false;          // strike_gate: CStaffHQ::UpdateMonthly considers strikes in an open park with visitors in it
      bool strikeMessages = false;      // strike_messages: the advisor's "last warning" a week before a strike and "strike over" at its end
      bool staffBridgeWander = false;   // staff_bridge_wander: a staff member's random walk (CPeep::SetRandomDestination) may cross a footbridge
+diff --git a/platform/QuickFireStaff.h b/platform/QuickFireStaff.h
+new file mode 100644
+--- /dev/null
++++ b/platform/QuickFireStaff.h
+@@ -0,0 +1,3 @@
++// GPL-3.0-or-later. Optional one-click staff firing.
++#pragma once
++namespace quick_fire { bool Enabled(); }
 diff --git a/platform/saved_capacity_policy.h b/platform/saved_capacity_policy.h
 new file mode 100644
 --- /dev/null
@@ -9375,23 +9560,33 @@ new file mode 100644
 +int LossPenalty(int original);
 +uint32_t Willingness(uint32_t value, uint32_t chance, uint32_t prize, uint32_t price);
 +}
+diff --git a/platform/UnlimitedStaff.h b/platform/UnlimitedStaff.h
+new file mode 100644
+--- /dev/null
++++ b/platform/UnlimitedStaff.h
+@@ -0,0 +1,3 @@
++// GPL-3.0-or-later. Optional staff hiring policy, used by StaffDB.
++#pragma once
++namespace staff_hiring { bool Enabled(); }
 diff --git a/platform/window.cpp b/platform/window.cpp
 --- a/platform/window.cpp
 +++ b/platform/window.cpp
-@@ -34,6 +34,7 @@
- 
+@@ -34,6 +34,8 @@
+
  #include "fit.h"
  #include "gfx.h"
 +#include "GuestInspector.h"
++#include "TeleportPads.h"
  #include "handoff.h"
  #include "platform.h"
  #include "platform/indirectx.h"
-@@ -349,6 +350,8 @@
+@@ -349,6 +351,9 @@
  void SwapBuffers() {
      if (!gWindowMade || !gfx::Created()) return;
      gfx::BeginPresent();
 +    // TPW_MOD_HOOK guest_inspector: draw live stats on the presentation copy only.
 +    guest_inspector::Draw();
++    teleport_pad::Draw();
      DrawCursorOverlay();
      if (!config().dumpFramesDir.empty()) DumpFrame();
      int pixelsWide = 0, pixelsHigh = 0;

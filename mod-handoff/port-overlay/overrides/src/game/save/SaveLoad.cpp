@@ -39,6 +39,7 @@
 // TPW_PORT_FIX goldbadge gPortRideBadges | Mac: no such header | Port: include/RideBadges.h, the fix's own header (tpw-port only) | Why: the fix's code in this file
 #include "RideBadges.h"
 #include "RideDB.h"
+#include "TeleportPads.h"
 #include "rsse.h"
 #include "SaveLegalText.inc"
 #include "SaveLoad.h"
@@ -1434,6 +1435,8 @@ void CSaveLoad::PostLoadOperations() {
     parallel_service::UnlockStarterServices(gGameWorld);
     // TPW_MOD_HOOK parallel_services: upgrade old short timers once, recognizing their original creation-age budget.
     parallel_service::RefreshVisitorWindows(gGameWorld);
+    // TPW_MOD_HOOK teleport_pads: release the old unused pad tile and refresh its natural ground.
+    teleport_pad::RefreshLoadedFootprints();
     MoveFinishedResearchOn();
     ADV_Kill(1);
     if (gPlayerSettings.mCurrent.mDetail == 0) {

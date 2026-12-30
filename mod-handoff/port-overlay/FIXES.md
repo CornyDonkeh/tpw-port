@@ -923,3 +923,5 @@ TPW_MOD_HOOK large_crowds enables a 10000 offline visitor ceiling in arrivals an
 - TPW_MOD_HOOK spa_services also updates native Halloween gargoyle visual instances. Their type 0 uses the existing unsaved-preview path; no extra buildings, occupancy cells, or saved orphan meshes.
 
 - TPW_MOD_HOOK spa_services LoadRides: discard old spa-only skeleton flags and animation selections, consume the original record length, then initialize the replacement native building. Other buildings restore unchanged. This permits new spa models in existing parks without rebuilding or rewriting guest/service state.
+
+- TPW_MOD_HOOK teleport_pads: optional themed transport pads, native status controls and destination picker, saved routes/excitement, natural ground, and single-cell footprints. Manual four-park testing reported successful; no fresh all-edition playtest sweep.

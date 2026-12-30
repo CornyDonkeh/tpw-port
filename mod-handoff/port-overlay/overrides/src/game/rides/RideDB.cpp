@@ -18,6 +18,7 @@
 #include "platform/msl.h"
 #include "platform/samsutils.h"
 #include "RideDB.h"
+#include "TeleportPads.h"
 #include "SpaServices.h"
 #include "rsse.h"
 #include "SkyObjects.h"
@@ -155,7 +156,7 @@ void CRideDatabase::GetTypeName(uint16_t id, char16_t* buffer, uint32_t size) {
     if (ride == nullptr || ride->mName == nullptr || ride->mName == gRideMissingName) {
         mNames.GetName(id, buffer, static_cast<int32_t>(size));
         // TPW_PORT_FIX mods CRideDatabase::GetTypeName | Mac: an id the built-in name table has no row for gives an empty name | Port: TPW_MOD_HOOK tpi_worlds (gModTpiWorlds, include/TpiWorlds.h): then the record's own name (mTypeName, which the loader below fills from the item's Info.Name for such an id) when the database has the record; off, or a known id, the Mac's | Why: tpw-mods tpi-worlds; the converter's items have ids outside the table, so their names can only come from their own files
-        if ((gModTpiWorlds || (ride && spa::IsSpa(ride->mId))) && ride != nullptr && size != 0 && buffer[0] == 0) wcsncpy(buffer, ride->mTypeName, size);
+        if ((gModTpiWorlds || (ride && (spa::IsSpa(ride->mId)||teleport_pad::IsPad(ride->mId)))) && ride != nullptr && size != 0 && buffer[0] == 0) wcsncpy(buffer, ride->mTypeName, size);
     } else {
         wcsncpy(buffer, ride->mName, size);
     }
@@ -567,7 +568,7 @@ int32_t CRideDatabase::LoadItem(const CTPItemListResource& list, bfl::FileSystem
         mNames.GetName(id, ride->mTypeName, 0x40);
         // TPW_PORT_FIX mods CRideDatabase record load, mTypeName | Mac: an id the built-in name table has no row for leaves the type name empty | Port: TPW_MOD_HOOK tpi_worlds (gModTpiWorlds, include/TpiWorlds.h): then the item's Info.Name (its .sam, the quotes already removed by the balance reader), widened character by character and cut to 63; off, or a known id, the Mac's | Why: tpw-mods tpi-worlds; the converter's items have ids outside the table, and their names are Theme Park Inc's Info.Name texts
         // TPW_MOD_HOOK spa_services: custom spa type names come from their own SAM.
-        if ((gModTpiWorlds || spa::IsSpa(id)) && ride->mTypeName[0] == 0) tpw::TpiCopyAscii(ride->Value(kRideSlot_Name).mString, ride->mTypeName, 0x40);
+        if ((gModTpiWorlds || spa::IsSpa(id) || teleport_pad::IsPad(id)) && ride->mTypeName[0] == 0) tpw::TpiCopyAscii(ride->Value(kRideSlot_Name).mString, ride->mTypeName, 0x40);
     } else {
         wcsncpy(ride->mTypeName, found->mName, 0x40);
     }
@@ -580,9 +581,13 @@ int32_t CRideDatabase::LoadItem(const CTPItemListResource& list, bfl::FileSystem
             nullptr, nullptr, ride->Value(kRideSlot_EngineFootprintWidthOverride).mInteger,
             ride->Value(kRideSlot_EngineFootprintHeightOverride).mInteger);
     } else {
+        // TPW_MOD_HOOK teleport_pads: no generated terrain skirt. Its decorative
+        // mesh has no ground faces; generating a skirt selects an orange fallback
+        // texture across the pad/entry tiles instead of leaving the park ground.
+        const uint32_t loadFlags = teleport_pad::IsPad(id) ? 0xb24a8u : 0xb24a9u;
         ride->mRideTypeNumber = LoadRideType(folder.mData, item.mName.mData,
             ride->Value(kRideSlot_Shape).mShape, ride->Value(kRideSlot_Hoarding).mShape,
-            0xb24a9 | headFlags, ride->mId, ride->Value(kRideSlot_NumSimultAnims).mInteger,
+            loadFlags | headFlags, ride->mId, ride->Value(kRideSlot_NumSimultAnims).mInteger,
             nullptr, nullptr, 0, 0);
         if (ride->mRideTypeNumber != 0 && ride->Value(kRideSlot_WhichTrackType).mInteger == 3) {
             CCoasterBalance coaster;

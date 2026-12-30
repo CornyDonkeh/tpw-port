@@ -96,6 +96,7 @@ set(TPW_PORT_ONLY_HEADERS
     include/LiveServiceCounter.h
     include/ParallelServices.h
     include/SpaServices.h
+    include/TeleportPads.h
     include/GuestInspector.h
     include/SavedCapacityRefresh.h
     include/SideshowEnjoyment.h

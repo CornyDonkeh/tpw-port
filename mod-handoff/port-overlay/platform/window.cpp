@@ -35,6 +35,7 @@
 #include "fit.h"
 #include "gfx.h"
 #include "GuestInspector.h"
+#include "TeleportPads.h"
 #include "handoff.h"
 #include "platform.h"
 #include "platform/indirectx.h"
@@ -352,6 +353,7 @@ void SwapBuffers() {
     gfx::BeginPresent();
     // TPW_MOD_HOOK guest_inspector: draw live stats on the presentation copy only.
     guest_inspector::Draw();
+    teleport_pad::Draw();
     DrawCursorOverlay();
     if (!config().dumpFramesDir.empty()) DumpFrame();
     int pixelsWide = 0, pixelsHigh = 0;

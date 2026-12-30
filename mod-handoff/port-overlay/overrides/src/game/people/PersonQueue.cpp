@@ -15,6 +15,7 @@
 #include "ObjectParts.h"
 #include "ppc_math.h"
 #include "RideDB.h"
+#include "TeleportPads.h"
 #include "ParallelServices.h"
 #include "rsse.h"
 #include "Serialise.h"
@@ -1258,6 +1259,8 @@ int32_t CPerson::ExitRide() {
     uint16_t rideId = *At_3<uint16_t>(this, 0x1dc);
     uint16_t id = ThingIdOf(this);
     CTRACE(2, kLeaving, static_cast<uint32_t>(id), static_cast<uint32_t>(rideId));
+    // TPW_MOD_HOOK teleport_pads: resume normal walking at the remote path, keeping the local exit intact.
+    if (teleport_pad::Exit(this,ride)) return 1;
     MapPos first{}, second{};
     ride->GetStandPoint(1, &first, &second);
     reinterpret_cast<CPeep*>(this)->Teleport(first, second);

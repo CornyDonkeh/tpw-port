@@ -20,6 +20,7 @@
 #include "platform/msl.h"
 #include "ppc_math.h"
 #include "RideDB.h"
+#include "TeleportPads.h"
 #include "rsse.h"
 #include "Serialise.h"
 #include "TbITable.h"
@@ -797,6 +798,8 @@ void CObject::SetOperatingCapacity(uint8_t capacity) {
 // 0x101083e0 (396 bytes). A choosable ride that is working, open, has a queue end and room in its queue (and, for a coaster, a usable track). The ride
 // record is fetched twice at the end: a record whose WhichTrackType is 1 refuses the ride while mF28 is 0, and (the second fetch) so does a 2.
 int32_t CObject::IsAvailableToChoose() {
+    // TPW_MOD_HOOK teleport_pads: unconfigured or obstructed destinations cannot admit guests.
+    if (teleport_pad::IsPad(mObjectType) && !teleport_pad::Destination(this)) return 0;
     if ((mFlags & 4) == 0) return 0;
     if (IsBrokenDown()) return 0;
     if (IsClosed()) return 0;
@@ -1819,6 +1822,7 @@ int32_t CObject::IsRunning() const {
 // sections, held to 0..40, the sum held to 0..100) times the speed and duration ratios to the level's initial ones, each
 // held to [0.75, 1.25].
 int32_t CObject::GetProspectiveExcitementLevel(int32_t a, int32_t b, int32_t c) const {
+    if (teleport_pad::IsPad(mObjectType)) return teleport_pad::Excitement(this);
     if (RecordOfType(this)->mUIType == 2) {
         int32_t margin = a - b;
         if (margin < 0) margin = 0;
@@ -1867,6 +1871,7 @@ int32_t CObject::GetProspectiveExcitementLevel(int32_t a, int32_t b, int32_t c) 
 // The ride's excitement: with the flag the record's level as it is; else 0 for a level of 0, the sideshow's figure from its
 // prize, price and chance of winning, or a ride's from its speed, duration and capacity (the word goes back as it is).
 uint8_t CObject::GetExcitementLevel(bool flag) const {
+    if (teleport_pad::IsPad(mObjectType)) return static_cast<uint8_t>(teleport_pad::Excitement(this));
     const int32_t level = RecordOfType(this)->Value(kRideSlot_ExcitementLevel).mInteger;
     if (flag) return static_cast<uint8_t>(level);
     if (level == 0) return 0;
@@ -2108,6 +2113,7 @@ CMsgRideCondemned::~CMsgRideCondemned() {}
 // above 0; when the script holds nobody and MayLoadNext agrees, it loads the head of the queue (ReadyForAdmitting and OnAdmittance) and makes him the
 // person being loaded; in every other case it checks that the person being loaded is in the state of being loaded (0xd) and forgets him when he is not.
 void CObject::LetPeopleOn() {
+    teleport_pad::RefreshFootprint(this);
     // TPW_MOD_HOOK parallel_services: drain an old script before giving it a saved concurrent program.
     if(parallel_service::Prepare(this))return;
     RSSE_SCRIPT* script = RSSE_GetScriptPointer(static_cast<int32_t>(mF20));
@@ -2429,6 +2435,8 @@ const char16_t* CObject::GetFileName() const {
 // The ride's full name: both sign lines joined with a blank, or without when the first ends with a hyphen (the hyphen is
 // dropped, and the line is cut to 31 characters first); one line alone as it is.
 void CObject::GetUIName(char16_t* out, uint32_t size) {
+    // TPW_MOD_HOOK teleport_pads: the second saved sign field holds route settings, not display text.
+    if(teleport_pad::IsPad(mObjectType)){wcsncpy(out,u"Teleport Pad",size);return;}
     const uint32_t length = wcslen(mSignA);
     if (length == 0) {
         wcsncpy(out, mSignB, size);

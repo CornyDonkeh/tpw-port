@@ -14,6 +14,7 @@
 #include "ObjectControl.h"
 #include "ppc_math.h"
 #include "RideDB.h"
+#include "TeleportPads.h"
 #include "TbITable.h"
 #include "TbVTag.h"
 #include "Text.h"
@@ -179,7 +180,7 @@ void ShopStatusPanel::UpdateStatusWindow() {
         } else window->SetText(gUIMainConvertBuffer);
 
         window = mStatusWindow->GetWindow(0xc076);
-        window->SetValue(object->GetProspectiveCostOfGoods(static_cast<float>(mQuality * 0x32), static_cast<float>(mIngredient)));
+        window->SetValue(teleport_pad::IsPad(object->mObjectType)?0:object->GetProspectiveCostOfGoods(static_cast<float>(mQuality * 0x32), static_cast<float>(mIngredient)));
 
         window = mStatusWindow->GetWindow(0xc077);
         double sum4;
@@ -257,6 +258,9 @@ void ShopStatusPanel::InitWindow() {
 
     reinterpret_cast<UIStatusPanel*>(this)->InitEditBox(0xc06e);
     mIngredient = 0;
+    if(teleport_pad::IsPad(gShopStatusObject->mObjectType))mF2c=static_cast<int32_t>(gShopStatusObject->GetPricePerUse());
+    // TPW_MOD_HOOK teleport_pads: reuse the native cafe panel with transport controls.
+    teleport_pad::ConfigurePanel(this);
 }
 
 void ShopStatusPanel::DeInitWindow() {}                               // 0x101bd6f8
@@ -279,7 +283,9 @@ void ShopStatusPanel::UpdateWindow() {
 
     window = mWindow->GetWindow(0xc06b);
     if (window != nullptr) {
-        uint32_t quality = object->GetProductQuality();
+        uint32_t quality = teleport_pad::IsPad(object->mObjectType)
+            ? static_cast<uint32_t>(teleport_pad::Excitement(object)*0x32)
+            : object->GetProductQuality();
         lender_callee::WindowSetValue(window, static_cast<int32_t>(quality / 0x32));
     }
 
@@ -300,6 +306,7 @@ void ShopStatusPanel::UpdateWindow() {
 
     window = mWindow->GetWindow(0xc085);
     if (window != nullptr) lender_callee::WindowSetValue(window, static_cast<int32_t>(object->GetPricePerUse()));
+    teleport_pad::ConfigurePanel(this);
 }
 
 // 0x102ad644 (name invented): the window description.
@@ -308,6 +315,7 @@ int16_t gShopStatusDescription[] = {TPW_WINDOW_SCRIPT_102AD644};   // 0x102ad644
 // 0x101bd9bc (108 bytes)
 void ShopStatusPanel::ApplyChanges() {
     CObject* object = reinterpret_cast<CObject*>(gStaffRoomPanelThing);
+    if(teleport_pad::IsPad(object->mObjectType)){teleport_pad::SetExcitement(object,mQuality);object->SetPricePerUse(mF2c);return;}
     object->SetAmountOfSpecialIngredient(mIngredient);
     object->SetProductQuality(static_cast<uint8_t>(mQuality * 0x32));
     object->SetPricePerUse(mF2c);
@@ -330,6 +338,7 @@ void ShopStatusPanel::applytoallcallback(CThing* thing) {
 int32_t ShopStatusMsg(InterfaceWindow* window, int32_t message, int32_t a, int32_t b) {
     ShopStatusPanel* panel = &gShopStatusPanel;
     UIStatusPanel* base = reinterpret_cast<UIStatusPanel*>(panel);
+    if(teleport_pad::PanelMessage(panel,message,a,b))return 0;
     if (message == 0x15) {
         if (window->setAnimTimer(0x80080, 4000) != 0) window->startAnimTimer(0x80080);
     } else if (message == 0x10) {

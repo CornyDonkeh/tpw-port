@@ -124,3 +124,5 @@ tpw_add_mod(luxury-spas SOURCES spa_services.cpp)
 
 
 tpw_add_mod(guest-inspector SOURCES guest_inspector.cpp)
+
+tpw_add_mod(teleport-pads SOURCES teleport_pads.cpp)

@@ -1,0 +1,21 @@
+{
+  "id": "teleport-pads",
+  "name": "Teleport pads",
+  "category": "Bonus Content",
+  "version": "1.1.0",
+  "author": "Wayne and Codex",
+  "license": "GPL-3.0-or-later",
+  "summary": "Themed teleporters with chosen exits and excitement filtering.",
+  "text": "One teleporter for each theme: Golden Statue, Haunted Tower, Space Pad and Card Portal. Native excitement slider and red-rope destination picker. One pad cell plus external in/out arrows. Keep enabled for parks containing teleporters.",
+  "editions": [
+    "US",
+    "European",
+    "Gold"
+  ],
+  "conflicts": [],
+  "changes_saves": true,
+  "hooks": [
+    "teleport_pads"
+  ],
+  "content": "teleport-pads"
+}

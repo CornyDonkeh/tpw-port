@@ -23,6 +23,7 @@ enum Edition : uint8_t {
 // What the mods that are on switch on, one field a hook (its TPW_MOD_HOOK name). All off: the original game.
 struct Hooks {
     bool guestInspector=false; // guest_inspector: Ctrl-click pinned visitor stats
+    bool teleportPads=false; // teleport_pads: optional transport pads
     bool spaServices=false; // spa_services: opt-in themed luxury shops
     bool largeCrowds=false; // large_crowds: offline visitor ceiling 10000
     bool liveServiceCounter=false; // live_service_counter: display only

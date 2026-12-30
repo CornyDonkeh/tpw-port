@@ -29,6 +29,8 @@ namespace service_counter {bool active=false;bool Enabled(){return active;}}
 
 namespace guest_inspector {bool active=false;bool Enabled(){return active;}}
 
+namespace teleport_pad {bool active=false;bool Enabled(){return active;}}
+
 namespace spa {bool active=false;bool Enabled(){return active;}}
 
 namespace crowd_test {bool active=false;bool Enabled(){return active;}}
@@ -37,6 +39,7 @@ namespace tpw::mods {
 
 void Apply(const Hooks& hooks) {
     guest_inspector::active=hooks.guestInspector;
+    teleport_pad::active=hooks.teleportPads;
     spa::active=hooks.spaServices;
     crowd_test::active=hooks.largeCrowds;
     service_counter::active=hooks.liveServiceCounter;
