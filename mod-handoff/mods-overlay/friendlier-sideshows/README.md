@@ -1,0 +1,3 @@
+# Friendlier sideshows
+
+Optional local gameplay mod. Enabled in this local profile; turn off in launcher Mods to restore original behavior. A completed sideshow visit adds 3 happiness, plus floor(lossPercent * 3 / 100) when its current prize exceeds its nonzero ticket price. Losses then subtract 6 happiness (other medium changes stay untouched). Default 25 displayed win chance means 26% actual wins: +5 participation, -6 on a loss, net -1 before unrelated effects. Winner rewards remain the original prize/ticket-based calculation. Worthwhile risky sideshows get up to 24% higher price tolerance. Uses current saved/UI odds and payouts, not just initial SAM values. No extra RNG draws. Disabling does not rewind happiness already saved.

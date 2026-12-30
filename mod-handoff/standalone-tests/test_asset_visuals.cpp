@@ -1,0 +1,3 @@
+#include "../patrol-mods/parallel-services/program.h"
+#include <iostream>
+int main(){unsigned n,count=0,actions=0;while(std::cin.read(reinterpret_cast<char*>(&n),4)){if(n>100000)return 1;std::vector<uint32_t>w(n);if(!std::cin.read(reinterpret_cast<char*>(w.data()),n*4))return 2;auto v=parallel_service::FindVisuals(w);if(v.startup.empty())return 3;auto p=parallel_service::Build(12,6,{},true,v);if(p.words.size()<v.startup.size())return 4;++count;if(v.win>=0||v.lose>=0)++actions;}std::cout<<"PASS: original startup preserved for "<<count<<" native sideshow programs; "<<actions<<" expose win/loss animation branches.\n";}

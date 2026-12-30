@@ -1,0 +1,20 @@
+{
+  "id": "live-service-counter",
+  "name": "Live service counter (test display)",
+  "category": "Gameplay",
+  "version": "0.1.0",
+  "author": "Wayne and Codex",
+  "license": "GPL-3.0-or-later",
+  "summary": "Show current users / capacity on service status panels.",
+  "text": "Temporarily replaces the customer-statistics row with Using now, for shops, toilets and sideshows. Counts occupied service slots, excluding the waiting queue; includes an exit awaiting release. Display only. Disable this mod and restart to restore the original figures.",
+  "editions": [
+    "US",
+    "European",
+    "Gold"
+  ],
+  "conflicts": [],
+  "changes_saves": false,
+  "hooks": [
+    "live_service_counter"
+  ]
+}

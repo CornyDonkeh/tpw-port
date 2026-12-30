@@ -1,0 +1,20 @@
+{
+  "id": "patrol-manager",
+  "name": "Patrol manager",
+  "category": "Gameplay",
+  "version": "0.1.2",
+  "author": "Wayne and Codex",
+  "license": "GPL-3.0-or-later",
+  "summary": "Manage numbered patrol zones and individual staff on the map.",
+  "text": "Manage numbered patrol rectangles and individual janitors, mechanics, security and entertainers from the map. A assigns staff, N starts a new zone, and Tab or Shift+Tab cycles the entire job list across pages. Double-click a worker to open their normal staff panel.",
+  "editions": [
+    "US",
+    "European",
+    "Gold"
+  ],
+  "conflicts": [],
+  "changes_saves": false,
+  "hooks": [
+    "patrol_manager"
+  ]
+}

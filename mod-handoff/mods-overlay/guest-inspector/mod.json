@@ -1,0 +1,20 @@
+{
+  "id": "guest-inspector",
+  "name": "Pinned guest inspector",
+  "category": "Gameplay",
+  "version": "1.0.0",
+  "author": "Wayne and Codex",
+  "license": "GPL-3.0-or-later",
+  "summary": "Ctrl-click a guest for live lower-right statistics.",
+  "text": "Ctrl-click a visitor for live lower-right statistics and camera following. Ctrl+Shift-click pins statistics with the camera free. Ctrl-click the same visitor to close, or another to switch. Tracking ends when they leave. Display only; saves are unchanged.",
+  "editions": [
+    "US",
+    "European",
+    "Gold"
+  ],
+  "conflicts": [],
+  "changes_saves": false,
+  "hooks": [
+    "guest_inspector"
+  ]
+}

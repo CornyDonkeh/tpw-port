@@ -1,0 +1,20 @@
+{
+  "id": "admission-guide",
+  "name": "Admission price guide",
+  "category": "Gameplay",
+  "version": "0.1.2",
+  "author": "Wayne and Codex",
+  "license": "GPL-3.0-or-later",
+  "summary": "Five concise admission price rows, calculated from your park.",
+  "text": "Shows the exact ideal admission range and typical-visitor Cheap, Reasonable, Expensive and Overpriced price bands below the gate ticket price. Values update with park attraction. Individual visitor judgments vary; this display does not alter the simulation.",
+  "editions": [
+    "US",
+    "European",
+    "Gold"
+  ],
+  "conflicts": [],
+  "changes_saves": false,
+  "hooks": [
+    "admission_guide"
+  ]
+}

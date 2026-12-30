@@ -1,0 +1,20 @@
+{
+  "id": "cheat-menu",
+  "name": "Cheat menu (F10)",
+  "category": "Gameplay",
+  "version": "0.2.0",
+  "author": "Wayne and Codex",
+  "license": "GPL-3.0-or-later",
+  "summary": "Grouped buttons for the built-in cheats, opened with F10.",
+  "text": "Press F10 in a park to browse Money, People, Park, Weather, Tickets and Events. Enable built-in cheat mode explicitly; opening the menu alone changes nothing. Placement cheats ask for a path or ride click. Escape or right-click cancels placement. The buttons use the original cheat actions and original save behavior. People also has Call 500 test visitors: queues up to 500 extra guests on the normal arrival vehicle, opens the park gates, and respects the offline 1,500-visitor limit. No staff are added.",
+  "editions": [
+    "US",
+    "European",
+    "Gold"
+  ],
+  "conflicts": [],
+  "changes_saves": false,
+  "hooks": [
+    "cheat_menu"
+  ]
+}

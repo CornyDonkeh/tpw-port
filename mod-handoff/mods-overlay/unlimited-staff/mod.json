@@ -1,0 +1,20 @@
+{
+  "id": "unlimited-staff",
+  "name": "Unlimited staff hiring",
+  "category": "Gameplay",
+  "version": "0.1.0",
+  "author": "Wayne and Codex",
+  "license": "GPL-3.0-or-later",
+  "summary": "Remove hiring caps for all five staff jobs.",
+  "text": "Hire janitors, mechanics, security guards, entertainers and researchers beyond the original per-job caps. Candidates still replenish normally. The shared game entity pool, wages and normal staff behavior still apply. Disabling the mod keeps existing employees but restores the original hiring caps.",
+  "editions": [
+    "US",
+    "European",
+    "Gold"
+  ],
+  "conflicts": [],
+  "changes_saves": false,
+  "hooks": [
+    "unlimited_staff"
+  ]
+}

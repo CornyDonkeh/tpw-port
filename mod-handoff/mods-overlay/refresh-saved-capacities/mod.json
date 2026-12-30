@@ -1,0 +1,20 @@
+{
+  "id": "refresh-saved-capacities",
+  "name": "Refresh saved shop capacities",
+  "category": "Gameplay",
+  "version": "0.1.0",
+  "author": "Wayne and Codex",
+  "license": "GPL-3.0-or-later",
+  "summary": "Apply increased shop, toilet and sideshow capacity on load.",
+  "text": "When a saved park loads, raises existing shops, toilets and sideshows to their current SAM initial capacity. Other rides and all prices, prizes, odds, guests and staff assignments are kept. Never reduces capacity. Save normally to retain the new capacities.",
+  "editions": [
+    "US",
+    "European",
+    "Gold"
+  ],
+  "conflicts": [],
+  "changes_saves": true,
+  "hooks": [
+    "refresh_saved_capacities"
+  ]
+}

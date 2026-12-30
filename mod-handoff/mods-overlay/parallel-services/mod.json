@@ -1,0 +1,20 @@
+{
+  "id": "parallel-services",
+  "name": "Parallel shops, toilets and sideshows",
+  "category": "Gameplay",
+  "version": "0.4.0",
+  "author": "Wayne and Codex",
+  "license": "GPL-3.0-or-later",
+  "summary": "Serve more guests without waiting for the last guest to leave.",
+  "text": "Replaces serial service scripts after their current users finish. Shops use a timed occupant pool; toilets use the super toilet pattern. Sideshows with compatible walk positions repeat them for extra guests, otherwise use hidden places. Occupants and timing use the normal saved script fields. Changes saved scripts; switching off prevents new conversions but does not undo scripts already saved. Rapid entrance skips redundant queue walking for shops, toilets and non-three-position sideshows. Existing parks honor zero-cost research for their native restaurant and super toilet. Restaurants provide an 80-point bathroom break. Preserves native sideshow visual setup and outcome animations; the six three-position games use their original scripts. Coasters stay new for 730 days; other attractions for 150 days. Appeal fades smoothly to 80% of new strength; external arrival draw is boosted. Visitor windows last 10-20 minutes and renew for happy guests with cash; expired countdowns stay at zero. Very unhappy visitors and closed parks still cause departure.",
+  "editions": [
+    "US",
+    "European",
+    "Gold"
+  ],
+  "conflicts": [],
+  "changes_saves": true,
+  "hooks": [
+    "parallel_services"
+  ]
+}

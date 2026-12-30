@@ -1,0 +1,20 @@
+{
+  "id": "quick-fire-staff",
+  "name": "One-click staff firing",
+  "category": "Gameplay",
+  "version": "0.1.0",
+  "author": "Wayne and Codex",
+  "license": "GPL-3.0-or-later",
+  "summary": "Boot buttons beside every worker in All Staff.",
+  "text": "Click the original fire icon beside a worker to dismiss them immediately without confirmation. Covers all five staff jobs and keeps the list open. Normal final wages still apply.",
+  "editions": [
+    "US",
+    "European",
+    "Gold"
+  ],
+  "conflicts": [],
+  "changes_saves": false,
+  "hooks": [
+    "quick_fire_staff"
+  ]
+}

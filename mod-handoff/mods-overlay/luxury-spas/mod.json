@@ -1,0 +1,21 @@
+{
+  "id": "luxury-spas",
+  "name": "Luxury spas",
+  "category": "Bonus Content",
+  "version": "1.2.0",
+  "author": "Wayne and Codex",
+  "license": "GPL-3.0-or-later",
+  "summary": "A luxury recovery shop for each theme.",
+  "text": "Four separate spas, available immediately. Twenty concurrent treatments. A completed paid visit clears hunger, thirst, toilet, nausea, litter and fatigue, maximizes happiness and doubles the remaining visit countdown. Spa saves require this content to remain enabled. Native painted materials cover a Jungle bathing pavilion, a Gothic stone spa with one centered gargoyle, three Space recovery pools on a shared deck, and an eleven-card Fantasy house. Saved spas refresh their appearance; the Jungle entrance moves to its matching right-hand doorway.",
+  "editions": [
+    "US",
+    "European",
+    "Gold"
+  ],
+  "conflicts": [],
+  "changes_saves": true,
+  "hooks": [
+    "spa_services"
+  ],
+  "content": "luxury-spas"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "friendlier-sideshows",
+  "name": "Friendlier sideshows",
+  "category": "Gameplay",
+  "version": "0.2.0",
+  "author": "Wayne and Codex",
+  "license": "GPL-3.0-or-later",
+  "summary": "Game excitement is appealing to everyone, with mild losses.",
+  "text": "Sideshow game appeal is independent of physical-ride thrill preference. Higher excitement improves attraction choice and adds a small universal enjoyment bonus. Sideshows do not cause ride-style excitement nausea or fear/boring rejection. Participation, worthwhile risk, mild six-point losses and current price/prize/odds checks remain. Other rides keep their normal rules.",
+  "editions": [
+    "US",
+    "European",
+    "Gold"
+  ],
+  "conflicts": [],
+  "changes_saves": true,
+  "hooks": [
+    "sideshow_enjoyment"
+  ]
+}
